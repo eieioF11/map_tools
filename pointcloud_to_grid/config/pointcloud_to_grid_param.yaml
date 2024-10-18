@@ -2,12 +2,9 @@ pointcloud_to_grid_node:
   ros__parameters:
     pointcloud_to_grid:
       topic_name:
-        map: "/mpc_nav/map"
-        storage_map: "/mpc_nav/storage_map"
-        laser: "/scan"
-        cloud: "/glim_ros/points"
-        # cloud: "/demo_cam/mycamera/points_demo"
-        # cloud: "/livox/lidar"
+        map: "/map_tools/map"
+        storage_map: "/map_tools/storage_map"
+        cloud: "/points"
       tf_frame:
         map_frame: "map"
         robot_frame: "base_link"
