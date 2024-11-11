@@ -52,10 +52,9 @@ namespace map_tools
       cloud_que_.set_queue_size(MAP_QUE_SIZE);
       ADD_CELL = param<bool>("pointcloud_to_grid.add_cell", false);
       VOXELGRID_SIZE = param<double>("pointcloud_to_grid.filter.voxelgrid_size", 0.04);
-      Z_MAX = param<double>("pointcloud_to_grid.filter.z_max", 1.0);
-      Z_MIN = param<double>("pointcloud_to_grid.filter.z_min", 0.0);
-      MAP_Z_MAX = param<double>("pointcloud_to_grid.filter.map_z_max", 1.0);
-      MAP_Z_MIN = param<double>("pointcloud_to_grid.filter.map_z_min", 0.0);
+      AXIS = param<std::string>("pointcloud_to_grid.filter.height_axis", "z");
+      H_MAX = param<double>("pointcloud_to_grid.filter.h_max", 1.0);
+      H_MIN = param<double>("pointcloud_to_grid.filter.h_min", 0.0);
       gmap_.info.resolution = param<double>("pointcloud_to_grid.grid_map_info.resolution", 1.0);
       WIDTH = param<double>("pointcloud_to_grid.grid_map_info.width", 50.0);
       HEIGHT = param<double>("pointcloud_to_grid.grid_map_info.height", 50.0);
@@ -101,10 +100,8 @@ namespace map_tools
     bool ADD_CELL;
     double SMAP_PUBLISH_RATE;
     double VOXELGRID_SIZE;
-    double Z_MAX;
-    double Z_MIN;
-    double MAP_Z_MAX;
-    double MAP_Z_MIN;
+    double H_MAX;
+    double H_MIN;
     double WIDTH;
     double HEIGHT;
     size_t MAP_QUE_SIZE;
@@ -112,6 +109,7 @@ namespace map_tools
     // param
     std::string MAP_FRAME;
     std::string ROBOT_FRAME;
+    std::string AXIS;
     // tf
     tf2_ros::Buffer tf_buffer_;
     tf2_ros::TransformListener listener_;
@@ -208,7 +206,7 @@ namespace map_tools
         std::vector<int> mapping;
         pcl::removeNaNFromPointCloud(in_cloud, in_cloud, mapping);
         in_cloud = pcl_utils::voxelgrid_filter(in_cloud, VOXELGRID_SIZE, VOXELGRID_SIZE, VOXELGRID_SIZE);
-        in_cloud = pcl_utils::passthrough_filter("z", in_cloud, Z_MIN, Z_MAX);
+        in_cloud = pcl_utils::passthrough_filter(AXIS, in_cloud, H_MIN, H_MAX);
         // 座標変換
         std::optional<pcl::PointCloud<pcl::PointXYZ>> trans_cloud = ros2_utils::transform_pcl_pointcloud(tf_buffer_, get_cloud.header.frame_id, MAP_FRAME, in_cloud);
         if (!trans_cloud)
