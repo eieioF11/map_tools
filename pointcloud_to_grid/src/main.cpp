@@ -1,7 +1,7 @@
-#include <rclcpp/rclcpp.hpp>
 #include "pointcloud_to_grid/pointcloud_to_grid_component.hpp"
+#include <rclcpp/rclcpp.hpp>
 
-int main(int argc, char * argv[]){
+int main(int argc, char* argv[]) {
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<map_tools::PointCloudToGrid>());
   rclcpp::shutdown();
