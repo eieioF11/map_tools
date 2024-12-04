@@ -9,6 +9,7 @@ pointcloud_to_grid_node:
         map_frame: "map"
         robot_frame: "base_link"
       add_cell: false
+      log_level: "DEBUG" # DEBUG, INFO, WARN, ERROR, NONE
       storage_map:
         publish_rate: 1.0 #[s]
         que_size: 5

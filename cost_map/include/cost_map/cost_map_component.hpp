@@ -37,7 +37,9 @@ namespace map_tools {
       std::string MAP_TOPIC      = param<std::string>("cost_map.topic_name.map", "/map");
       std::string COST_MAP_TOPIC = param<std::string>("cost_map.topic_name.cost_map", "/cost_map");
       // setup
-      double PUBLISH_RATE = param<double>("cost_map.publish_rate", 1.0);
+      double PUBLISH_RATE       = param<double>("cost_map.publish_rate", 1.0);
+      std::string LOG_LEVEL_STR = param<std::string>("cost_map.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
+      common_utils::logger.set_log_level(common_utils::get_log_level(LOG_LEVEL_STR));
       // setup
       THRESHOLD = param<int>("cost_map.threshold", 20);
       ALPHA     = param<double>("cost_map.alpha", -0.2);
@@ -67,7 +69,7 @@ namespace map_tools {
 
     nav_msgs::msg::OccupancyGrid calc_cost_map(const nav_msgs::msg::OccupancyGrid& map) {
       nav_msgs::msg::OccupancyGrid cost_map;
-      std::cout << "calc cost  map start!" << std::endl;
+      std::cout << common_utils::LogLevel::DEBUG << "calc cost  map start!" << common_utils::Logger::endl;
       auto start_time = rclcpp::Clock().now();
       cost_map.header = map.header;
       cost_map.info   = map.info;
@@ -83,8 +85,8 @@ namespace map_tools {
       double min, max;
       cv::Point min_p, max_p;
       cv::minMaxLoc(convert_img, &min, &max, &min_p, &max_p);
-      std::cout << "min:" << min << " max:" << max << std::endl;
-      std::cout << "alpha:" << ALPHA << " beta:" << BETA << std::endl;
+      std::cout << common_utils::LogLevel::DEBUG << "min:" << min << " max:" << max << common_utils::Logger::endl;
+      std::cout << common_utils::LogLevel::DEBUG << "alpha:" << ALPHA << " beta:" << BETA << common_utils::Logger::endl;
 #pragma omp parallel for
       for (size_t y = 0; y < cost_map.info.height; y++) {
         for (size_t x = 0; x < cost_map.info.width; x++) {
@@ -96,8 +98,8 @@ namespace map_tools {
         }
       }
       double calc_time = (rclcpp::Clock().now() - start_time).seconds();
-      std::cout << "calc_time:" << calc_time << std::endl;
-      std::cout << "calc distance map end!" << std::endl;
+      std::cout << common_utils::LogLevel::DEBUG << "calc_time:" << calc_time << common_utils::Logger::endl;
+      std::cout << common_utils::LogLevel::DEBUG << "calc distance map end!" << common_utils::Logger::endl;
       return cost_map;
     }
   };
