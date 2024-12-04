@@ -20,6 +20,7 @@ endif()
 # find dependencies
 find_package(ament_cmake_auto REQUIRED)
 find_package(PCL REQUIRED)
+find_package(OpenCV REQUIRED)
 find_package(OpenMP)
 if (OPENMP_FOUND)
     set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
@@ -44,6 +45,11 @@ target_link_libraries(${PROJECT_NAME}_component
 target_include_directories(${PROJECT_NAME}_component PRIVATE ${PCL_INCLUDE_DIRS})
 target_link_libraries(${PROJECT_NAME}_component ${PCL_LIBRARIES})
 target_compile_definitions(${PROJECT_NAME}_component PRIVATE ${PCL_DEFINITIONS})
+
+if(OpenCV_FOUND)
+    target_include_directories(${PROJECT_NAME}_component PUBLIC ${OpenCV_INCLUDE_DIRS})
+    target_link_libraries(${PROJECT_NAME}_component ${OpenCV_LIBS})
+endif()
 
 # install config
 install(
