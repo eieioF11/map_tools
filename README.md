@@ -1,16 +1,34 @@
 # map_tools
 
+![workflow](https://github.com/eieioF11/map_tools/actions/workflows/release.yml/badge.svg)
 ## pkgs
 - cost_map
 - pointcloud_to_grid
 - scan_to_pointcloud
 
+# Dependence
+- [ros2_common_tools](https://github.com/eieioF11/ros2_common_tools)
+
 # Installation
-## ros2_common_tools Installation
-https://github.com/eieioF11/ros2_common_tools
+## Installation with apt
+Go to the following site to add a repository
+※Installation by rosdep is also possible by adding a repository.
+
+https://eieiof11.github.io/ppa/
+
+```bash
+sudo apt install ros-$ROS_DISTRO-data-logger ros-$ROS_DISTRO-extension-node ros-$ROS_DISTRO-common-utils
+cd ros2_ws/src
+git clone https://github.com/eieioF11/map_tools.git
+cd ../
+colcon build --symlink-install
+```
+## Build Manually
+## Build Manually
 ```bash
 cd ros2_ws/src
-git clone https://github.com/eieioF11/ros2_common_tools.git
-cd ros2_common_tools
-git submodule update --init --recursive
+git clone --recursive https://github.com/eieioF11/ros2_common_tools.git
+git clone https://github.com/eieioF11/map_tools.git
+cd ../
+colcon build --symlink-install
 ```
