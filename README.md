@@ -24,7 +24,6 @@ cd ../
 colcon build --symlink-install
 ```
 ## Build Manually
-## Build Manually
 ```bash
 cd ros2_ws/src
 git clone --recursive https://github.com/eieioF11/ros2_common_tools.git
