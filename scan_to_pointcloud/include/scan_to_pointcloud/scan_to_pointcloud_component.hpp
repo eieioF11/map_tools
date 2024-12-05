@@ -35,7 +35,7 @@ namespace map_tools {
       std::string CLOUD_TOPIC = param<std::string>("scan_to_pointcloud.topic_name.cloud", "/cloud");
       // setup
       std::string LOG_LEVEL_STR = param<std::string>("scan_to_pointcloud.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      common_utils::logger.set_log_level(common_utils::get_log_level(LOG_LEVEL_STR));
+      logger.set_log_level(common_utils::get_log_level(LOG_LEVEL_STR));
       use_voxelgrid_ = param<bool>("scan_to_pointcloud.filter.use_voxelgrid", false);
       VOXELGRID_SIZE = param<double>("scan_to_pointcloud.filter.voxelgrid_size", 0.04);
       // publisher
@@ -66,6 +66,8 @@ namespace map_tools {
   private:
     bool use_voxelgrid_;
     double VOXELGRID_SIZE;
+    // log
+    common_utils::Logger logger;
     // subscriber
     rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr laser_sub_;
     // publisher
