@@ -41,7 +41,7 @@ namespace map_tools {
       // setup
       SMAP_PUBLISH_RATE         = param<double>("pointcloud_to_grid.storage_map.publish_rate", 1.0);
       std::string LOG_LEVEL_STR = param<std::string>("pointcloud_to_grid.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger.set_log_level(common_utils::get_log_level(LOG_LEVEL_STR));
+      logger.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       MAP_QUE_SIZE = static_cast<size_t>(param<int>("pointcloud_to_grid.storage_map.que_size", 5));
       cloud_que_.set_queue_size(MAP_QUE_SIZE);
       ADD_CELL              = param<bool>("pointcloud_to_grid.add_cell", false);
@@ -97,7 +97,7 @@ namespace map_tools {
     const std::array<Eigen::Vector2d, 8> nb = {Eigen::Vector2d(1, 0), Eigen::Vector2d(0, 1),  Eigen::Vector2d(-1, 0),  Eigen::Vector2d(0, -1),
                                                Eigen::Vector2d(1, 1), Eigen::Vector2d(-1, 1), Eigen::Vector2d(-1, -1), Eigen::Vector2d(1, -1)};
     // log
-    common_utils::Logger logger;
+    ext::Logger logger;
     // param
     std::string MAP_FRAME;
     std::string ROBOT_FRAME;
