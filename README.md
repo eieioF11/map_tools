@@ -5,6 +5,7 @@
 - cost_map
 - pointcloud_to_grid
 - scan_to_pointcloud
+- map_loader
 
 # Dependence
 - [ros2_common_tools](https://github.com/eieioF11/ros2_common_tools)
