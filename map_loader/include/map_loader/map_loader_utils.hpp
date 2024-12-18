@@ -197,7 +197,7 @@ namespace map_tools {
 
   public:
     MapLoaderUtils() {logger.set_log_level(ext::LogLevel::DEBUG);}
-    void set_logger(ext::Logger& logger) { this->logger = logger; }
+    void set_log_level(ext::LogLevel log_level) { logger.set_log_level(log_level); }
     std::optional<ext::GridMap> load_map(std::string yaml_file) {
       std::cout << logger.DEBUG() << "Load map from file: " << yaml_file << logger.endl;
       LoadParameters load_parameters;

@@ -25,7 +25,7 @@ namespace map_tools {
       std::string LOG_LEVEL_STR = param<std::string>("map_loader.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
       logger.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       double PUBLISH_RATE       = param<double>("map_loader.publish_rate", 1.0);
-      // map_loader_.set_logger(logger_);
+      map_loader_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       // load map
       std::cout << logger.INFO() << "loading map" << logger.endl;
       gmap_ = map_loader_.load_map(map_path);
