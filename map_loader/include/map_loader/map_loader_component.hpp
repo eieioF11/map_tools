@@ -8,7 +8,6 @@
 #include "extension_node/extension_node.hpp"
 // common_utils
 #define USE_ROS2
-#define USE_PCL
 #include "common_utils/common_utils.hpp"
 #include "map_loader_utils.hpp"
 #define _ENABLE_ATOMIC_ALIGNMENT_FIX
