@@ -39,7 +39,7 @@ namespace map_tools {
       // setup
       double PUBLISH_RATE       = param<double>("cost_map.publish_rate", 1.0);
       std::string LOG_LEVEL_STR = param<std::string>("cost_map.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
+      logger_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       // setup
       THRESHOLD = param<int>("cost_map.threshold", 20);
       ALPHA     = param<double>("cost_map.alpha", -0.2);
@@ -59,7 +59,7 @@ namespace map_tools {
     double ALPHA                       = -0.2;
     double BETA                        = -0.1;
     // log
-    ext::Logger logger;
+    ext::Logger logger_;
     // timer
     rclcpp::TimerBase::SharedPtr timer_;
     // subscriber
@@ -71,7 +71,7 @@ namespace map_tools {
 
     nav_msgs::msg::OccupancyGrid calc_cost_map(const nav_msgs::msg::OccupancyGrid& map) {
       nav_msgs::msg::OccupancyGrid cost_map;
-      std::cout << logger.DEBUG() << "calc cost  map start!" << ext::Logger::endl;
+      logger_.DEBUG() << "calc cost  map start!" << logger_.endl;
       auto start_time = rclcpp::Clock().now();
       cost_map.header = map.header;
       cost_map.info   = map.info;
@@ -87,8 +87,8 @@ namespace map_tools {
       double min, max;
       cv::Point min_p, max_p;
       cv::minMaxLoc(convert_img, &min, &max, &min_p, &max_p);
-      std::cout << logger.DEBUG() << "min:" << min << " max:" << max << ext::Logger::endl;
-      std::cout << logger.DEBUG() << "alpha:" << ALPHA << " beta:" << BETA << ext::Logger::endl;
+      logger_.DEBUG() << "min:" << min << " max:" << max << logger_.endl;
+      logger_.DEBUG() << "alpha:" << ALPHA << " beta:" << BETA << logger_.endl;
 #pragma omp parallel for
       for (size_t y = 0; y < cost_map.info.height; y++) {
         for (size_t x = 0; x < cost_map.info.width; x++) {
@@ -100,8 +100,8 @@ namespace map_tools {
         }
       }
       double calc_time = (rclcpp::Clock().now() - start_time).seconds();
-      std::cout << logger.DEBUG() << "calc_time:" << calc_time << ext::Logger::endl;
-      std::cout << logger.DEBUG() << "calc distance map end!" << ext::Logger::endl;
+      logger_.DEBUG() << "calc_time:" << calc_time << logger_.endl;
+      logger_.DEBUG() << "calc distance map end!" << logger_.endl;
       return cost_map;
     }
   };

@@ -23,14 +23,14 @@ namespace map_tools {
       std::string map_path = param<std::string>("map_filename", "/home/aisl_ros2_ws/map_tools/map_loader/map/map.yaml");
       // setup
       std::string LOG_LEVEL_STR = param<std::string>("map_loader.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
+      logger_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       double PUBLISH_RATE       = param<double>("map_loader.publish_rate", 1.0);
       map_loader_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       // load map
-      std::cout << logger.INFO() << "loading map" << logger.endl;
+      logger_.INFO() << "loading map" << logger_.endl;
       gmap_ = map_loader_.load_map(map_path);
       if (!gmap_) {
-        std::cout << logger.ERROR() << "Failed to load map file: " << map_path << logger.endl;
+        logger_.ERROR() << "Failed to load map file: " << map_path << logger_.endl;
         return;
       }
       map_pub_ = this->create_publisher<nav_msgs::msg::OccupancyGrid>("/map", rclcpp::SystemDefaultsQoS());
@@ -43,7 +43,7 @@ namespace map_tools {
 
   private:
     // log
-    ext::Logger logger;
+    ext::Logger logger_;
     // map_loader
     MapLoaderUtils map_loader_;
     // map

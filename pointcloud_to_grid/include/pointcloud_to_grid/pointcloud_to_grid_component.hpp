@@ -41,7 +41,7 @@ namespace map_tools {
       // setup
       SMAP_PUBLISH_RATE         = param<double>("pointcloud_to_grid.storage_map.publish_rate", 1.0);
       std::string LOG_LEVEL_STR = param<std::string>("pointcloud_to_grid.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
+      logger_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
       MAP_QUE_SIZE = static_cast<size_t>(param<int>("pointcloud_to_grid.storage_map.que_size", 5));
       cloud_que_.set_queue_size(MAP_QUE_SIZE);
       ADD_CELL              = param<bool>("pointcloud_to_grid.add_cell", false);
@@ -97,7 +97,7 @@ namespace map_tools {
     const std::array<Eigen::Vector2d, 8> nb = {Eigen::Vector2d(1, 0), Eigen::Vector2d(0, 1),  Eigen::Vector2d(-1, 0),  Eigen::Vector2d(0, -1),
                                                Eigen::Vector2d(1, 1), Eigen::Vector2d(-1, 1), Eigen::Vector2d(-1, -1), Eigen::Vector2d(1, -1)};
     // log
-    ext::Logger logger;
+    ext::Logger logger_;
     // param
     std::string MAP_FRAME;
     std::string ROBOT_FRAME;
@@ -175,7 +175,7 @@ namespace map_tools {
         pcl::PointCloud<pcl::PointXYZ> in_cloud;
         pcl::fromROSMsg(get_cloud, in_cloud);
         if (in_cloud.empty()) {
-          RCLCPP_WARN(this->get_logger(), "cloud empty");
+          logger_.WARN() << "cloud empty" << logger_.endl;
           return;
         }
         // nan値除去
@@ -187,7 +187,7 @@ namespace map_tools {
         std::optional<pcl::PointCloud<pcl::PointXYZ>> trans_cloud =
             ros2_utils::transform_pcl_pointcloud(tf_buffer_, get_cloud.header.frame_id, MAP_FRAME, in_cloud);
         if (!trans_cloud) {
-          RCLCPP_ERROR(this->get_logger(), "transform error");
+          logger_.ERROR() << "transform error" << logger_.endl;
           return;
         }
         // 点群保持

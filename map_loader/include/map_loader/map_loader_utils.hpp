@@ -78,7 +78,7 @@ namespace map_tools {
   class MapLoaderUtils {
   private:
     // log
-    ext::Logger logger;
+    ext::Logger logger_;
 
     static constexpr int8_t OCC_GRID_UNKNOWN  = -1;
     static constexpr int8_t OCC_GRID_FREE     = 0;
@@ -133,19 +133,19 @@ namespace map_tools {
         load_parameters.negate = yaml_get_value<bool>(doc, "negate");
       }
 
-      std::cout << logger.DEBUG() << "[map_io]: resolution: " << load_parameters.resolution << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: origin[0]: " << load_parameters.origin[0] << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: origin[1]: " << load_parameters.origin[1] << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: origin[2]: " << load_parameters.origin[2] << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: free_thresh: " << load_parameters.free_thresh << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: occupied_thresh: " << load_parameters.occupied_thresh << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: mode: " << map_mode_to_string(load_parameters.mode) << logger.endl;
-      std::cout << logger.DEBUG() << "[map_io]: negate: " << load_parameters.negate << logger.endl;
+      logger_.DEBUG() << "[map_io]: resolution: " << load_parameters.resolution << logger_.endl;
+      logger_.DEBUG() << "[map_io]: origin[0]: " << load_parameters.origin[0] << logger_.endl;
+      logger_.DEBUG() << "[map_io]: origin[1]: " << load_parameters.origin[1] << logger_.endl;
+      logger_.DEBUG() << "[map_io]: origin[2]: " << load_parameters.origin[2] << logger_.endl;
+      logger_.DEBUG() << "[map_io]: free_thresh: " << load_parameters.free_thresh << logger_.endl;
+      logger_.DEBUG() << "[map_io]: occupied_thresh: " << load_parameters.occupied_thresh << logger_.endl;
+      logger_.DEBUG() << "[map_io]: mode: " << map_mode_to_string(load_parameters.mode) << logger_.endl;
+      logger_.DEBUG() << "[map_io]: negate: " << load_parameters.negate << logger_.endl;
       return load_parameters;
     }
 
     ext::GridMap load_map_from_file(const LoadParameters& load_parameters) {
-      std::cout << logger.DEBUG() << "Load map from file: " << load_parameters.image_file_name << logger.endl;
+      logger_.DEBUG() << "Load map from file: " << load_parameters.image_file_name << logger_.endl;
       cv::Mat img = cv::imread(load_parameters.image_file_name, CV_8UC1);
       img.convertTo(img, CV_32FC1, 1.0);
       ext::map_info_t map_info;
@@ -196,25 +196,25 @@ namespace map_tools {
     }
 
   public:
-    MapLoaderUtils() {logger.set_log_level(ext::LogLevel::DEBUG);}
-    void set_log_level(ext::LogLevel log_level) { logger.set_log_level(log_level); }
+    MapLoaderUtils() {logger_.set_log_level(ext::LogLevel::DEBUG);}
+    void set_log_level(ext::LogLevel log_level) { logger_.set_log_level(log_level); }
     std::optional<ext::GridMap> load_map(std::string yaml_file) {
-      std::cout << logger.DEBUG() << "Load map from file: " << yaml_file << logger.endl;
+      logger_.DEBUG() << "Load map from file: " << yaml_file << logger_.endl;
       LoadParameters load_parameters;
       try {
         load_parameters = loadMapYaml(yaml_file);
       } catch (YAML::Exception& e) {
-        std::cerr << logger.ERROR() << "Failed to parse map file: " << e.what() << logger.endl;
+        logger_.ERROR() << "Failed to parse map file: " << e.what() << logger_.endl;
         return std::nullopt;
       } catch (const std::exception& e) {
-        std::cerr << logger.ERROR() << "Failed to load map file: " << e.what() << logger.endl;
+        logger_.ERROR() << "Failed to load map file: " << e.what() << logger_.endl;
         return std::nullopt;
       }
 
       try {
         return load_map_from_file(load_parameters);
       } catch (const std::exception& e) {
-        std::cerr << logger.ERROR() << "Failed to load map file: " << e.what() << logger.endl;
+        logger_.ERROR() << "Failed to load map file: " << e.what() << logger_.endl;
         return std::nullopt;
       }
       return std::nullopt;
