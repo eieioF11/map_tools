@@ -1,4 +1,5 @@
 # map_tools
+Conversion from point clouds to grid maps, creation of cost maps, loading grid maps, etc. ...
 
 ![workflow](https://github.com/eieioF11/map_tools/actions/workflows/release.yml/badge.svg)
 ## pkgs
