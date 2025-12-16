@@ -1,0 +1,22 @@
+pointcloud_to_scan_node:
+  ros__parameters:
+    pointcloud_to_scan:
+      topic_name:
+        laser: "/scan"
+        cloud: "/points"
+      log_level: "DEBUG" # DEBUG, INFO, WARN, ERROR, NONE
+      filter:
+        use_voxelgrid: false
+        voxelgrid_size: 0.2
+        height_axis: "z"
+        h_max: 1.5
+        h_min: 0.1
+      # scan parameters
+      angle:
+        min: -3.14 #[rad]
+        max: 3.14 #[rad]
+        increment: 0.01745 #[rad]
+      scan_time: 0.1 #[s]
+      range:
+        min: 0.1 #[m]
+        max: 30.0 #[m]
