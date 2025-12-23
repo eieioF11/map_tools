@@ -1,0 +1,13 @@
+pointcloud_removal_node:
+  ros__parameters:
+    pointcloud_removal:
+      topic_name:
+        in_cloud: "/glim_ros/points"
+        out_cloud: "/go2_removed_points"
+      log_level: "DEBUG"
+      limit:
+        front: 0.0
+        rear: -0.6
+        left: 0.2
+        right: -0.2
+
