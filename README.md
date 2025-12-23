@@ -4,9 +4,11 @@ Conversion from point clouds to grid maps, creation of cost maps, loading grid m
 ![workflow](https://github.com/eieioF11/map_tools/actions/workflows/release.yml/badge.svg)
 ## pkgs
 - cost_map
-- pointcloud_to_grid
-- scan_to_pointcloud
 - map_loader
+- pointcloud_removal
+- pointcloud_to_grid
+- pointcloud_to_scan
+- scan_to_pointcloud
 
 # Dependence
 - [ros2_common_tools](https://github.com/eieioF11/ros2_common_tools)
