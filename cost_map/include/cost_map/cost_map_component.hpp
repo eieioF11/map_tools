@@ -16,7 +16,7 @@
 // OpenMP
 #include <omp.h>
 // opencv
-#include "cv_bridge/cv_bridge.h"
+#include "cv_bridge/cv_bridge.hpp"
 #include <opencv2/opencv.hpp>
 
 #define _ENABLE_ATOMIC_ALIGNMENT_FIX
