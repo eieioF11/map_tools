@@ -22,10 +22,12 @@ find_package(ament_cmake_auto REQUIRED)
 find_package(PCL REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(OpenMP)
-if (OPENMP_FOUND)
-    set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+
+if(OPENMP_FOUND)
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
 endif()
+
 ament_auto_find_build_dependencies()
 
 # create component
@@ -35,11 +37,12 @@ ament_auto_add_library(${PROJECT_NAME}_component SHARED
 target_include_directories(${PROJECT_NAME}_component PRIVATE include)
 
 rclcpp_components_register_node(${PROJECT_NAME}_component
-  PLUGIN      "map_tools::MapLoader"
-  EXECUTABLE  ${PROJECT_NAME}
+  PLUGIN "map_tools::MapLoader"
+  EXECUTABLE ${PROJECT_NAME}
 )
 target_link_libraries(${PROJECT_NAME}_component
   tbb
+  yaml-cpp
 )
 
 target_include_directories(${PROJECT_NAME}_component PRIVATE ${PCL_INCLUDE_DIRS})
@@ -59,4 +62,3 @@ if(BUILD_TESTING)
 endif()
 
 ament_auto_package()
-
