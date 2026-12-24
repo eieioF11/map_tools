@@ -1,12 +1,18 @@
 #pragma once
+#include <algorithm>
+#include <cctype>
 #include <execution>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+// spdlog
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
 // extention node
 #include "extension_node/extension_node.hpp"
 // common_utils
@@ -38,8 +44,8 @@ namespace map_tools {
       std::string COST_MAP_TOPIC = param<std::string>("cost_map.topic_name.cost_map", "/cost_map");
       // setup
       double PUBLISH_RATE       = param<double>("cost_map.publish_rate", 1.0);
-      std::string LOG_LEVEL_STR = param<std::string>("cost_map.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
+      std::string LOG_LEVEL_STR = param<std::string>("cost_map.log_level", "DEBUG"); // TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
+      logger_                   = init_logger("cost_map_node", LOG_LEVEL_STR);
       // setup
       THRESHOLD = param<int>("cost_map.threshold", 20);
       ALPHA     = param<double>("cost_map.alpha", -0.2);
@@ -59,7 +65,7 @@ namespace map_tools {
     double ALPHA                       = -0.2;
     double BETA                        = -0.1;
     // log
-    ext::Logger logger_;
+    std::shared_ptr<spdlog::logger> logger_;
     // timer
     rclcpp::TimerBase::SharedPtr timer_;
     // subscriber
@@ -69,9 +75,31 @@ namespace map_tools {
     // map
     nav_msgs::msg::OccupancyGrid cost_map_msg_;
 
+    static spdlog::level::level_enum parse_log_level(std::string level_str) {
+      std::transform(level_str.begin(), level_str.end(), level_str.begin(),
+                     [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+      if (level_str == "TRACE") return spdlog::level::trace;
+      if (level_str == "DEBUG") return spdlog::level::debug;
+      if (level_str == "INFO") return spdlog::level::info;
+      if (level_str == "WARN" || level_str == "WARNING") return spdlog::level::warn;
+      if (level_str == "ERROR" || level_str == "ERR") return spdlog::level::err;
+      if (level_str == "CRITICAL") return spdlog::level::critical;
+      if (level_str == "NONE" || level_str == "OFF") return spdlog::level::off;
+      return spdlog::level::info;
+    }
+
+    static std::shared_ptr<spdlog::logger> init_logger(const std::string& name, const std::string& level_str) {
+      auto logger = spdlog::get(name);
+      if (!logger) {
+        logger = spdlog::stdout_color_mt(name);
+      }
+      logger->set_level(parse_log_level(level_str));
+      return logger;
+    }
+
     nav_msgs::msg::OccupancyGrid calc_cost_map(const nav_msgs::msg::OccupancyGrid& map) {
       nav_msgs::msg::OccupancyGrid cost_map;
-      logger_.DEBUG() << "calc cost  map start!" << logger_.endl;
+      logger_->debug("calc cost  map start!");
       auto start_time = rclcpp::Clock().now();
       cost_map.header = map.header;
       cost_map.info   = map.info;
@@ -87,8 +115,8 @@ namespace map_tools {
       double min, max;
       cv::Point min_p, max_p;
       cv::minMaxLoc(convert_img, &min, &max, &min_p, &max_p);
-      logger_.DEBUG() << "min:" << min << " max:" << max << logger_.endl;
-      logger_.DEBUG() << "alpha:" << ALPHA << " beta:" << BETA << logger_.endl;
+      logger_->debug("min:{} max:{}", min, max);
+      logger_->debug("alpha:{} beta:{}", ALPHA, BETA);
 #pragma omp parallel for
       for (size_t y = 0; y < cost_map.info.height; y++) {
         for (size_t x = 0; x < cost_map.info.width; x++) {
@@ -100,8 +128,8 @@ namespace map_tools {
         }
       }
       double calc_time = (rclcpp::Clock().now() - start_time).seconds();
-      logger_.DEBUG() << "calc_time:" << calc_time << logger_.endl;
-      logger_.DEBUG() << "calc distance map end!" << logger_.endl;
+      logger_->debug("calc_time:{}", calc_time);
+      logger_->debug("calc distance map end!");
       return cost_map;
     }
   };

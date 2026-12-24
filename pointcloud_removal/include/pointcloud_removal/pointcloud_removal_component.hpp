@@ -1,13 +1,19 @@
 #pragma once
+#include <algorithm>
+#include <cctype>
 #include <execution>
 #include <iostream>
 #include <laser_geometry/laser_geometry.hpp>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+// spdlog
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
 // extention node
 #include "extension_node/extension_node.hpp"
 // common_utils
@@ -38,14 +44,14 @@ namespace map_tools {
       MAP_FRAME   = param<std::string>("pointcloud_removal.tf_frame.map_frame", "map");
       ROBOT_FRAME = param<std::string>("pointcloud_removal.tf_frame.robot_frame", "base_link");
       // setup
-      std::string LOG_LEVEL_STR = param<std::string>("pointcloud_removal.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
+      std::string LOG_LEVEL_STR = param<std::string>("pointcloud_removal.log_level", "DEBUG"); // TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
+      logger_                   = init_logger("pointcloud_removal_node", LOG_LEVEL_STR);
       // param
       limit_[0] = param<double>("pointcloud_removal.limit.front", 1.0); // FRONT
       limit_[1] = param<double>("pointcloud_removal.limit.rear", -1.0); // REAR
       limit_[2] = param<double>("pointcloud_removal.limit.left", 1.0); // LEFT
       limit_[3] = param<double>("pointcloud_removal.limit.right", -1.0); // RIGHT
-      logger_.INFO() << "limit: FRONT " << limit_[0] << " REAR " << limit_[1] << " LEFT " << limit_[2] << " RIGHT " << limit_[3] << logger_.endl;                                          
+      logger_->info("limit: FRONT {} REAR {} LEFT {} RIGHT {}", limit_[0], limit_[1], limit_[2], limit_[3]);
       // publisher
       cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(OUT_CLOUD_TOPIC, rclcpp::QoS(10));
       // subscriber
@@ -54,7 +60,7 @@ namespace map_tools {
         pcl::PointCloud<pcl::PointXYZ> in_cloud;
         pcl::fromROSMsg(*msg, in_cloud);
         if (in_cloud.empty()) {
-          logger_.WARN() << "cloud empty" << logger_.endl;
+          logger_->warn("cloud empty");
           return;
         }
         pcl::PointXYZ p_min, p_max;
@@ -76,7 +82,7 @@ namespace map_tools {
 
   private:
     // log
-    ext::Logger logger_;
+    std::shared_ptr<spdlog::logger> logger_;
     // param
     std::string MAP_FRAME;
     std::string ROBOT_FRAME;
@@ -90,6 +96,27 @@ namespace map_tools {
     // publisher
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_pub_;
 
+    static spdlog::level::level_enum parse_log_level(std::string level_str) {
+      std::transform(level_str.begin(), level_str.end(), level_str.begin(),
+                     [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+      if (level_str == "TRACE") return spdlog::level::trace;
+      if (level_str == "DEBUG") return spdlog::level::debug;
+      if (level_str == "INFO") return spdlog::level::info;
+      if (level_str == "WARN" || level_str == "WARNING") return spdlog::level::warn;
+      if (level_str == "ERROR" || level_str == "ERR") return spdlog::level::err;
+      if (level_str == "CRITICAL") return spdlog::level::critical;
+      if (level_str == "NONE" || level_str == "OFF") return spdlog::level::off;
+      return spdlog::level::info;
+    }
+
+    static std::shared_ptr<spdlog::logger> init_logger(const std::string& name, const std::string& level_str) {
+      auto logger = spdlog::get(name);
+      if (!logger) {
+        logger = spdlog::stdout_color_mt(name);
+      }
+      logger->set_level(parse_log_level(level_str));
+      return logger;
+    }
   };
 } // namespace map_tools
 #include <rclcpp_components/register_node_macro.hpp>

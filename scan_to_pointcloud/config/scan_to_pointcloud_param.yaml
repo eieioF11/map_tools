@@ -4,7 +4,7 @@ scan_to_pointcloud_node:
       topic_name:
         laser: "/scan"
         cloud: "/points"
-      log_level: "DEBUG" # DEBUG, INFO, WARN, ERROR, NONE
+      log_level: "DEBUG" # TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
       filter:
         use_voxelgrid: false
         voxelgrid_size: 0.2

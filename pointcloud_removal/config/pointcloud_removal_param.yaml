@@ -4,7 +4,7 @@ pointcloud_removal_node:
       topic_name:
         in_cloud: "/glim_ros/points"
         out_cloud: "/go2_removed_points"
-      log_level: "DEBUG"
+      log_level: "DEBUG" # TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
       limit:
         front: 0.0
         rear: -0.6

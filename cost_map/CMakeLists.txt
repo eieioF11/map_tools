@@ -25,6 +25,9 @@ if (OPENMP_FOUND)
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
 endif()
 ament_auto_find_build_dependencies()
+if(NOT TARGET spdlog::spdlog)
+  find_package(spdlog REQUIRED)
+endif()
 
 # create component
 ament_auto_add_library(${PROJECT_NAME}_component SHARED
@@ -38,6 +41,7 @@ rclcpp_components_register_node(${PROJECT_NAME}_component
 )
 target_link_libraries(${PROJECT_NAME}_component
   tbb
+  spdlog::spdlog
 )
 
 # install config

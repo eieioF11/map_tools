@@ -1,13 +1,19 @@
 #pragma once
+#include <algorithm>
+#include <cctype>
 #include <execution>
 #include <iostream>
 #include <laser_geometry/laser_geometry.hpp>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+// spdlog
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
 // extention node
 #include "extension_node/extension_node.hpp"
 // common_utils
@@ -40,8 +46,8 @@ namespace map_tools {
       ROBOT_FRAME = param<std::string>("pointcloud_to_grid.tf_frame.robot_frame", "base_link");
       // setup
       SMAP_PUBLISH_RATE         = param<double>("pointcloud_to_grid.storage_map.publish_rate", 1.0);
-      std::string LOG_LEVEL_STR = param<std::string>("pointcloud_to_grid.log_level", "DEBUG"); // DEBUG, INFO, WARN, ERROR, NONE
-      logger_.set_log_level(ext::get_log_level(LOG_LEVEL_STR));
+      std::string LOG_LEVEL_STR = param<std::string>("pointcloud_to_grid.log_level", "DEBUG"); // TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
+      logger_                   = init_logger("pointcloud_to_grid_node", LOG_LEVEL_STR);
       MAP_QUE_SIZE = static_cast<size_t>(param<int>("pointcloud_to_grid.storage_map.que_size", 5));
       cloud_que_.set_queue_size(MAP_QUE_SIZE);
       ADD_CELL              = param<bool>("pointcloud_to_grid.add_cell", false);
@@ -97,7 +103,7 @@ namespace map_tools {
     const std::array<Eigen::Vector2d, 8> nb = {Eigen::Vector2d(1, 0), Eigen::Vector2d(0, 1),  Eigen::Vector2d(-1, 0),  Eigen::Vector2d(0, -1),
                                                Eigen::Vector2d(1, 1), Eigen::Vector2d(-1, 1), Eigen::Vector2d(-1, -1), Eigen::Vector2d(1, -1)};
     // log
-    ext::Logger logger_;
+    std::shared_ptr<spdlog::logger> logger_;
     // param
     std::string MAP_FRAME;
     std::string ROBOT_FRAME;
@@ -122,6 +128,28 @@ namespace map_tools {
     pcl::PointCloud<pcl::PointXYZ> map_cloud_;
     ext::queue<pcl::PointCloud<pcl::PointXYZ>> cloud_que_;
     ext::GridMap storage_map_;
+
+    static spdlog::level::level_enum parse_log_level(std::string level_str) {
+      std::transform(level_str.begin(), level_str.end(), level_str.begin(),
+                     [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+      if (level_str == "TRACE") return spdlog::level::trace;
+      if (level_str == "DEBUG") return spdlog::level::debug;
+      if (level_str == "INFO") return spdlog::level::info;
+      if (level_str == "WARN" || level_str == "WARNING") return spdlog::level::warn;
+      if (level_str == "ERROR" || level_str == "ERR") return spdlog::level::err;
+      if (level_str == "CRITICAL") return spdlog::level::critical;
+      if (level_str == "NONE" || level_str == "OFF") return spdlog::level::off;
+      return spdlog::level::info;
+    }
+
+    static std::shared_ptr<spdlog::logger> init_logger(const std::string& name, const std::string& level_str) {
+      auto logger = spdlog::get(name);
+      if (!logger) {
+        logger = spdlog::stdout_color_mt(name);
+      }
+      logger->set_level(parse_log_level(level_str));
+      return logger;
+    }
 
     ext::GridMap pc_to_grid(ext::map_info_t info, pcl::PointCloud<pcl::PointXYZ> cloud) {
       ext::GridMap gmap;
@@ -175,7 +203,7 @@ namespace map_tools {
         pcl::PointCloud<pcl::PointXYZ> in_cloud;
         pcl::fromROSMsg(get_cloud, in_cloud);
         if (in_cloud.empty()) {
-          logger_.WARN() << "cloud empty" << logger_.endl;
+          logger_->warn("cloud empty");
           return;
         }
         // nan値除去
@@ -187,7 +215,7 @@ namespace map_tools {
         std::optional<pcl::PointCloud<pcl::PointXYZ>> trans_cloud =
             ros2_utils::transform_pcl_pointcloud(tf_buffer_, get_cloud.header.frame_id, MAP_FRAME, in_cloud);
         if (!trans_cloud) {
-          logger_.ERROR() << "transform error" << logger_.endl;
+          logger_->error("transform error");
           return;
         }
         // 点群保持
