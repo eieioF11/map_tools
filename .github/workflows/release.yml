@@ -17,12 +17,33 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: src/map_tools
+
+      - name: Clone ros2_common_tools
+        run: |
+          git clone -b jazzy --recurse-submodules https://github.com/eieioF11/ros2_common_tools.git src/ros2_common_tools
 
       - id: build
         uses: eieioF11/deb-build@github-actions
         with:
           distro: jazzy
+          source_dir: src
           skip_tests: true
+
+      - name: Remove dependency .deb files
+        shell: bash
+        env:
+          ARCHIVES: ${{ steps.build.outputs.archives }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r pkg_xml; do
+            pkg_name="$(sed -n 's:.*<name>\(.*\)</name>.*:\1:p' "${pkg_xml}" | head -n 1 | tr '_' '-')"
+            if [ -n "${pkg_name}" ]; then
+              rm -f "${ARCHIVES}/ros-jazzy-${pkg_name}_"*.deb
+            fi
+          done < <(find src/ros2_common_tools -name package.xml)
+          ls -lh "${ARCHIVES}"
 
       - uses: actions/upload-artifact@v4
         with:
