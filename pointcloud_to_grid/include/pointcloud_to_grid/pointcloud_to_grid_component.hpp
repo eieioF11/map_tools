@@ -1,134 +1,165 @@
 #pragma once
+
 #include <algorithm>
+#include <array>
 #include <cctype>
-#include <execution>
-#include <iostream>
-#include <laser_geometry/laser_geometry.hpp>
+#include <chrono>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
-#include <unordered_map>
-#include <utility>
 #include <vector>
+
 // spdlog
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
-// extention node
+// extension node
 #include "extension_node/extension_node.hpp"
 // common_utils
 #define USE_ROS2
 #define USE_PCL
-#define USE_OPENCV
 #include "common_utils/common_utils.hpp"
-// OpenMP
-#include <omp.h>
 
-#define _ENABLE_ATOMIC_ALIGNMENT_FIX
-//******************************************************************************
-// デバック関連設定
-#define DEBUG_OUTPUT
-//******************************************************************************
-using namespace std::chrono_literals;
 namespace map_tools {
+
+  /**
+   * @brief ROS 2 composable node that projects live and buffered 3D point clouds into 2D OccupancyGrid maps.
+   */
   class PointCloudToGrid : public ext_rclcpp::ExtensionNode {
   public:
-    PointCloudToGrid(const rclcpp::NodeOptions& options) : PointCloudToGrid("", options) {}
+    /**
+     * @brief Construct PointCloudToGrid with the given ROS 2 node options
+     * @param options ROS 2 node options
+     */
+    explicit PointCloudToGrid(const rclcpp::NodeOptions& options) : PointCloudToGrid("", options) {}
+
+    /**
+     * @brief Construct PointCloudToGrid with an optional namespace and ROS 2 node options
+     * @param name_space Namespace for the ROS 2 node
+     * @param options ROS 2 node options
+     */
     PointCloudToGrid(const std::string& name_space = "", const rclcpp::NodeOptions& options = rclcpp::NodeOptions())
         : ext_rclcpp::ExtensionNode("pointcloud_to_grid_node", name_space, options), tf_buffer_(this->get_clock()), listener_(tf_buffer_) {
       RCLCPP_INFO(this->get_logger(), "start pointcloud_to_grid_node");
-      // get param
-      std::string MAP_TOPIC         = param<std::string>("pointcloud_to_grid.topic_name.map", "/map");
-      std::string STORAGE_MAP_TOPIC = param<std::string>("pointcloud_to_grid.topic_name.storage_map", "/storage_map");
-      std::string CLOUD_TOPIC       = param<std::string>("pointcloud_to_grid.topic_name.cloud", "/cloud");
-      // frame
-      MAP_FRAME   = param<std::string>("pointcloud_to_grid.tf_frame.map_frame", "map");
-      ROBOT_FRAME = param<std::string>("pointcloud_to_grid.tf_frame.robot_frame", "base_link");
-      // setup
-      SMAP_PUBLISH_RATE         = param<double>("pointcloud_to_grid.storage_map.publish_rate", 1.0);
-      std::string LOG_LEVEL_STR = param<std::string>("pointcloud_to_grid.log_level", "DEBUG"); // TRACE, DEBUG, INFO, WARN, ERROR, CRITICAL, NONE
-      logger_                   = init_logger("pointcloud_to_grid_node", LOG_LEVEL_STR);
-      MAP_QUE_SIZE = static_cast<size_t>(param<int>("pointcloud_to_grid.storage_map.que_size", 5));
-      cloud_que_.set_queue_size(MAP_QUE_SIZE);
-      ADD_CELL              = param<bool>("pointcloud_to_grid.add_cell", false);
-      VOXELGRID_SIZE        = param<double>("pointcloud_to_grid.filter.voxelgrid_size", 0.04);
-      AXIS                  = param<std::string>("pointcloud_to_grid.filter.height_axis", "z");
-      H_MAX                 = param<double>("pointcloud_to_grid.filter.h_max", 1.0);
-      H_MIN                 = param<double>("pointcloud_to_grid.filter.h_min", 0.0);
-      gmap_.info.resolution = param<double>("pointcloud_to_grid.grid_map_info.resolution", 1.0);
-      WIDTH                 = param<double>("pointcloud_to_grid.grid_map_info.width", 50.0);
-      HEIGHT                = param<double>("pointcloud_to_grid.grid_map_info.height", 50.0);
-      gmap_.info.width      = std::round(WIDTH / gmap_.info.resolution);
-      gmap_.info.height     = std::round(HEIGHT / gmap_.info.resolution);
-      gmap_.info.origin.x() = -0.5 * WIDTH;
-      gmap_.info.origin.y() = -0.5 * HEIGHT;
+
+      const std::string map_topic         = param<std::string>("pointcloud_to_grid.topic_name.map", "/map");
+      const std::string storage_map_topic = param<std::string>("pointcloud_to_grid.topic_name.storage_map", "/storage_map");
+      const std::string cloud_topic       = param<std::string>("pointcloud_to_grid.topic_name.cloud", "/points");
+
+      map_frame_   = param<std::string>("pointcloud_to_grid.tf_frame.map_frame", "map");
+      robot_frame_ = param<std::string>("pointcloud_to_grid.tf_frame.robot_frame", "base_link");
+
+      smap_publish_period_            = param<double>("pointcloud_to_grid.storage_map.publish_rate", 1.0); // [s]
+      const std::string log_level_str = param<std::string>("pointcloud_to_grid.log_level", "INFO");
+      logger_                         = init_logger("pointcloud_to_grid_node", log_level_str);
+
+      const size_t map_que_size = static_cast<size_t>(std::max(1, param<int>("pointcloud_to_grid.storage_map.que_size", 5)));
+      cloud_que_.set_queue_size(map_que_size);
+
+      add_cell_       = param<bool>("pointcloud_to_grid.add_cell", false);
+      voxelgrid_size_ = param<double>("pointcloud_to_grid.filter.voxelgrid_size", 0.04);
+      axis_           = param<std::string>("pointcloud_to_grid.filter.height_axis", "z");
+      h_max_          = param<double>("pointcloud_to_grid.filter.h_max", 1.0);
+      h_min_          = param<double>("pointcloud_to_grid.filter.h_min", 0.0);
+
+      const double resolution = std::max(0.01, param<double>("pointcloud_to_grid.grid_map_info.resolution", 0.25));
+      width_                  = std::max(resolution, param<double>("pointcloud_to_grid.grid_map_info.width", 25.0));
+      height_                 = std::max(resolution, param<double>("pointcloud_to_grid.grid_map_info.height", 25.0));
+
+      gmap_.info.resolution = resolution;
+      gmap_.info.width      = static_cast<uint32_t>(std::lround(width_ / resolution));
+      gmap_.info.height     = static_cast<uint32_t>(std::lround(height_ / resolution));
+      gmap_.info.origin.x() = -0.5 * width_;
+      gmap_.info.origin.y() = -0.5 * height_;
+      gmap_.info.origin.z() = 0.0; // yaw [rad]
       gmap_.resize(gmap_.info.width, gmap_.info.height);
       storage_map_.info = gmap_.info;
       storage_map_.resize(storage_map_.info.width, storage_map_.info.height);
-      // init
-      // publisher
-      map_pub_         = this->create_publisher<nav_msgs::msg::OccupancyGrid>(MAP_TOPIC, rclcpp::QoS(10).reliable());
-      storage_map_pub_ = this->create_publisher<nav_msgs::msg::OccupancyGrid>(STORAGE_MAP_TOPIC, rclcpp::QoS(10).reliable());
+
+      map_pub_         = this->create_publisher<nav_msgs::msg::OccupancyGrid>(map_topic, rclcpp::QoS(10).reliable());
+      storage_map_pub_ = this->create_publisher<nav_msgs::msg::OccupancyGrid>(storage_map_topic, rclcpp::QoS(10).reliable());
       debug_cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("pointcloud_to_grid/debug_points", rclcpp::QoS(10));
-      // subscriber
-      cloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(CLOUD_TOPIC, rclcpp::QoS(10),
-                                                                            [&](const sensor_msgs::msg::PointCloud2::SharedPtr msg) {
-                                                                              get_cloud_frame_ = msg->header.frame_id;
-                                                                              make_grid_map(*msg);
-                                                                            });
-      timer_     = this->create_wall_timer(1s * SMAP_PUBLISH_RATE, [&]() {
-#pragma omp parallel for
-        for (auto& cell : storage_map_.data)
-          cell = 0;
-        pcl::PointCloud<pcl::PointXYZ> sum_cloud;
-        for (const auto& map_cloud : cloud_que_) {
-          sum_cloud += map_cloud;
+
+      cloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+          cloud_topic, rclcpp::QoS(10), [this](const sensor_msgs::msg::PointCloud2::SharedPtr msg) { make_grid_map(*msg); });
+
+      if (smap_publish_period_ > 0.0) {
+        const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(std::max(0.05, smap_publish_period_)));
+        timer_            = this->create_wall_timer(period, [this]() { publish_storage_map(); });
+      }
+    }
+
+    /**
+     * @brief Project a 3D point cloud in map coordinates onto a 2D occupancy grid
+     * @param info Grid dimensions, resolution, and origin metadata
+     * @param cloud Input 3D point cloud in the map frame
+     * @param add_cell If true, also mark 8-connected neighbor cells around each occupied cell
+     * @return Populated ext::GridMap with occupied cells set to GridMap::WALL_VALUE
+     */
+    static ext::GridMap pc_to_grid(const ext::map_info_t& info, const pcl::PointCloud<pcl::PointXYZ>& cloud, bool add_cell) {
+      static constexpr std::array<std::pair<int, int>, 8> kNeighbors = {{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}}};
+
+      ext::GridMap gmap;
+      gmap.info = info;
+      gmap.resize(gmap.info.width, gmap.info.height);
+      std::fill(gmap.data.begin(), gmap.data.end(), static_cast<int8_t>(0));
+
+      for (const auto& point : cloud.points) {
+        if (!std::isfinite(point.x) || !std::isfinite(point.y)) continue;
+        const Eigen::Vector2d p = gmap.get_grid_pos(point.x, point.y);
+        const int gx            = static_cast<int>(std::llround(p.x()));
+        const int gy            = static_cast<int>(std::llround(p.y()));
+        if (!gmap.is_contain(gx, gy)) continue;
+
+        gmap(gx, gy) = ext::GridMap::WALL_VALUE;
+        if (add_cell) {
+          for (const auto& [dx, dy] : kNeighbors) {
+            const int nx = gx + dx;
+            const int ny = gy + dy;
+            if (gmap.is_contain(nx, ny)) {
+              gmap(nx, ny) = ext::GridMap::WALL_VALUE;
+            }
+          }
         }
-        sum_cloud += map_cloud_;
-        debug_cloud_pub_->publish(ros2_utils::make_ros_pointcloud2(ros2_utils::make_header(MAP_FRAME, get_cloud_time_), sum_cloud));
-        storage_map_ = pc_to_grid(storage_map_.info, sum_cloud);
-        storage_map_pub_->publish(ros2_utils::make_nav_gridmap(ros2_utils::make_header(MAP_FRAME, get_cloud_time_), storage_map_));
-      });
+      }
+      return gmap;
     }
 
   private:
-    bool ADD_CELL;
-    double SMAP_PUBLISH_RATE;
-    double VOXELGRID_SIZE;
-    double H_MAX;
-    double H_MIN;
-    double WIDTH;
-    double HEIGHT;
-    size_t MAP_QUE_SIZE;
-    const std::array<Eigen::Vector2d, 8> nb = {Eigen::Vector2d(1, 0), Eigen::Vector2d(0, 1),  Eigen::Vector2d(-1, 0),  Eigen::Vector2d(0, -1),
-                                               Eigen::Vector2d(1, 1), Eigen::Vector2d(-1, 1), Eigen::Vector2d(-1, -1), Eigen::Vector2d(1, -1)};
-    // log
+    bool add_cell_               = false;
+    double smap_publish_period_  = 1.0;
+    double voxelgrid_size_       = 0.04;
+    double h_max_                = 1.0;
+    double h_min_                = 0.0;
+    double width_                = 25.0;
+    double height_               = 25.0;
+
     std::shared_ptr<spdlog::logger> logger_;
-    // param
-    std::string MAP_FRAME;
-    std::string ROBOT_FRAME;
-    std::string AXIS;
-    // tf
+    std::string map_frame_   = "map";
+    std::string robot_frame_ = "base_link";
+    std::string axis_        = "z";
+
     tf2_ros::Buffer tf_buffer_;
     tf2_ros::TransformListener listener_;
-    // timer
     rclcpp::TimerBase::SharedPtr timer_;
-    // subscriber
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_sub_;
-    // publisher
     rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr map_pub_;
     rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr storage_map_pub_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr debug_cloud_pub_;
-    // laser
-    laser_geometry::LaserProjection projector_;
-    // map
+
+    std::mutex data_mutex_;
+    bool has_cloud_ = false;
     ext::GridMap gmap_;
-    rclcpp::Time get_cloud_time_;
-    std::string get_cloud_frame_;
-    pcl::PointCloud<pcl::PointXYZ> map_cloud_;
+    rclcpp::Time get_cloud_time_{0, 0, RCL_ROS_TIME};
     ext::queue<pcl::PointCloud<pcl::PointXYZ>> cloud_que_;
     ext::GridMap storage_map_;
 
+    /**
+     * @brief Parse a case-insensitive log level string into a spdlog level enum
+     * @param level_str Log level name string
+     * @return Corresponding spdlog::level::level_enum value
+     */
     static spdlog::level::level_enum parse_log_level(std::string level_str) {
       std::transform(level_str.begin(), level_str.end(), level_str.begin(),
                      [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
@@ -142,6 +173,12 @@ namespace map_tools {
       return spdlog::level::info;
     }
 
+    /**
+     * @brief Retrieve or create a named spdlog console logger with the requested level
+     * @param name Logger name
+     * @param level_str Log level name string
+     * @return Shared pointer to the configured spdlog logger
+     */
     static std::shared_ptr<spdlog::logger> init_logger(const std::string& name, const std::string& level_str) {
       auto logger = spdlog::get(name);
       if (!logger) {
@@ -151,83 +188,107 @@ namespace map_tools {
       return logger;
     }
 
-    ext::GridMap pc_to_grid(ext::map_info_t info, pcl::PointCloud<pcl::PointXYZ> cloud) {
-      ext::GridMap gmap;
-      gmap.info = info;
-      gmap.resize(gmap.info.width, gmap.info.height);
-      // 初期化
-#pragma omp parallel for
-      for (auto& cell : gmap.data)
-        cell = 0;
-      // マップ作成
-      // #pragma omp parallel for
-      for (const auto point : cloud.points) {
-        Eigen::Vector2d p = gmap.get_grid_pos(Eigen::Vector2d(point.x, point.y)); // グリッド上の位置取得
-        if (gmap.is_contain(p)) // その点がgmap_.info.widthとgmap_.info.heightの範囲内かどうか
-          gmap.set(p, ext::GridMap::WALL_VALUE);
-        if (ADD_CELL) {
-          for (size_t i = 0; i < 8; i++) {
-            Eigen::Vector2d np = p + nb[i];
-            if (gmap.is_contain(np)) // その点がgmap_.info.widthとgmap_.info.heightの範囲内かどうか
-              if (!gmap.is_wall(gmap_.at(np))) {
-                // #pragma omp critical
-                gmap.set(np, ext::GridMap::WALL_VALUE);
-              }
-          }
+    /**
+     * @brief Merge buffered recent clouds and publish the aggregated storage occupancy grid
+     */
+    void publish_storage_map() {
+      pcl::PointCloud<pcl::PointXYZ> sum_cloud;
+      ext::map_info_t info;
+      rclcpp::Time stamp;
+      {
+        std::lock_guard<std::mutex> lock(data_mutex_);
+        if (!has_cloud_) return;
+        size_t total_pts = 0;
+        for (const auto& map_cloud : cloud_que_) {
+          total_pts += map_cloud.size();
         }
+        sum_cloud.points.reserve(total_pts);
+        for (const auto& map_cloud : cloud_que_) {
+          sum_cloud.points.insert(sum_cloud.points.end(), map_cloud.points.begin(), map_cloud.points.end());
+        }
+        sum_cloud.width    = static_cast<uint32_t>(sum_cloud.points.size());
+        sum_cloud.height   = 1;
+        sum_cloud.is_dense = true;
+        info               = storage_map_.info;
+        stamp              = get_cloud_time_;
       }
-      return gmap;
+
+      if (debug_cloud_pub_->get_subscription_count() > 0) {
+        debug_cloud_pub_->publish(ros2_utils::make_ros_pointcloud2(ros2_utils::make_header(map_frame_, stamp), sum_cloud));
+      }
+      ext::GridMap merged_map = pc_to_grid(info, sum_cloud, add_cell_);
+      storage_map_pub_->publish(ros2_utils::make_nav_gridmap(ros2_utils::make_header(map_frame_, stamp), merged_map));
     }
 
+    /**
+     * @brief Filter, transform, and rasterize an incoming PointCloud2 into the live occupancy grid
+     * @param get_cloud Incoming PointCloud2 message
+     */
     void make_grid_map(const sensor_msgs::msg::PointCloud2& get_cloud) {
       using namespace common_utils;
-      if (!tf_buffer_.canTransform(get_cloud.header.frame_id, MAP_FRAME, get_cloud.header.stamp,
-                                   tf2::durationFromSec(1.0))) { // 変換無いよ
-        RCLCPP_WARN(this->get_logger(), "%s %s can not Transform", MAP_FRAME.c_str(), get_cloud.header.frame_id.c_str());
+      const auto start_time = this->now();
+
+      if (!tf_buffer_.canTransform(map_frame_, get_cloud.header.frame_id, get_cloud.header.stamp, tf2::durationFromSec(0.5))) {
+        RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "%s -> %s cannot transform", map_frame_.c_str(),
+                             get_cloud.header.frame_id.c_str());
         return;
       }
-      if (!tf_buffer_.canTransform(ROBOT_FRAME, MAP_FRAME, rclcpp::Time(0),
-                                   tf2::durationFromSec(1.0))) { // 変換無いよ
-        RCLCPP_WARN(this->get_logger(), "%s %s can not Transform", MAP_FRAME.c_str(), ROBOT_FRAME.c_str());
+      if (!tf_buffer_.canTransform(map_frame_, robot_frame_, rclcpp::Time(0), tf2::durationFromSec(0.5))) {
+        RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "%s -> %s cannot transform", map_frame_.c_str(), robot_frame_.c_str());
         return;
       }
-      auto map_to_base_link = ros2_utils::lookup_transform(tf_buffer_, ROBOT_FRAME, MAP_FRAME);
-      if (map_to_base_link) {
-        rclcpp::Time start_time                 = rclcpp::Clock().now();
-        geometry_msgs::msg::Transform transform = map_to_base_link.value().transform;
-        gmap_.info.origin.x()                   = transform.translation.x - 0.5 * WIDTH;
-        gmap_.info.origin.y()                   = transform.translation.y - 0.5 * HEIGHT;
-        gmap_.info.origin.z()                   = transform.translation.z;
-        storage_map_.info.origin                = gmap_.info.origin;
-        // msg convert
-        pcl::PointCloud<pcl::PointXYZ> in_cloud;
-        pcl::fromROSMsg(get_cloud, in_cloud);
-        if (in_cloud.empty()) {
-          logger_->warn("cloud empty");
-          return;
-        }
-        // nan値除去
+
+      const auto map_to_base_link = ros2_utils::lookup_transform(tf_buffer_, robot_frame_, map_frame_);
+      if (!map_to_base_link) {
+        return;
+      }
+
+      pcl::PointCloud<pcl::PointXYZ> in_cloud;
+      pcl::fromROSMsg(get_cloud, in_cloud);
+      if (!in_cloud.empty()) {
         std::vector<int> mapping;
         pcl::removeNaNFromPointCloud(in_cloud, in_cloud, mapping);
-        in_cloud = pcl_utils::voxelgrid_filter(in_cloud, VOXELGRID_SIZE, VOXELGRID_SIZE, VOXELGRID_SIZE);
-        in_cloud = pcl_utils::passthrough_filter(AXIS, in_cloud, H_MIN, H_MAX);
-        // 座標変換
-        std::optional<pcl::PointCloud<pcl::PointXYZ>> trans_cloud =
-            ros2_utils::transform_pcl_pointcloud(tf_buffer_, get_cloud.header.frame_id, MAP_FRAME, in_cloud);
+        if (voxelgrid_size_ > 0.0 && !in_cloud.empty()) {
+          in_cloud = pcl_utils::voxelgrid_filter(in_cloud, voxelgrid_size_, voxelgrid_size_, voxelgrid_size_);
+        }
+        if (!in_cloud.empty()) {
+          in_cloud = pcl_utils::passthrough_filter(axis_, in_cloud, h_min_, h_max_);
+        }
+      }
+
+      pcl::PointCloud<pcl::PointXYZ> transformed;
+      if (!in_cloud.empty()) {
+        const auto trans_cloud = ros2_utils::transform_pcl_pointcloud(tf_buffer_, get_cloud.header.frame_id, map_frame_, in_cloud);
         if (!trans_cloud) {
-          logger_->error("transform error");
+          logger_->error("Failed to transform point cloud from {} to {}", get_cloud.header.frame_id, map_frame_);
           return;
         }
-        // 点群保持
-        cloud_que_.push_limit(trans_cloud.value());
-        gmap_ = pc_to_grid(gmap_.info, trans_cloud.value());
-        map_pub_->publish(ros2_utils::make_nav_gridmap(ros2_utils::make_header(MAP_FRAME, get_cloud.header.stamp), gmap_));
-        get_cloud_time_  = get_cloud.header.stamp;
-        double proc_time = unit_cast<unit::time::s, unit::time::ms>((rclcpp::Clock().now() - start_time).seconds());
-        RCLCPP_INFO(this->get_logger(), "proc_time:%f[ms]", proc_time);
+        transformed = trans_cloud.value();
       }
+
+      ext::map_info_t live_info;
+      {
+        std::lock_guard<std::mutex> lock(data_mutex_);
+        const auto& tf        = map_to_base_link.value().transform;
+        gmap_.info.origin.x() = tf.translation.x - 0.5 * width_;
+        gmap_.info.origin.y() = tf.translation.y - 0.5 * height_;
+        gmap_.info.origin.z() = 0.0; // yaw [rad]
+        storage_map_.info     = gmap_.info;
+        live_info             = gmap_.info;
+        cloud_que_.push_limit(transformed);
+        get_cloud_time_ = get_cloud.header.stamp;
+        has_cloud_      = true;
+      }
+
+      ext::GridMap live_map = pc_to_grid(live_info, transformed, add_cell_);
+      map_pub_->publish(ros2_utils::make_nav_gridmap(ros2_utils::make_header(map_frame_, get_cloud.header.stamp), live_map));
+
+      const double proc_ms = unit_cast<unit::time::s, unit::time::ms>((this->now() - start_time).seconds());
+      logger_->debug("proc_time: {:.2f} [ms]", proc_ms);
     }
   };
+
 } // namespace map_tools
+
 #include <rclcpp_components/register_node_macro.hpp>
 RCLCPP_COMPONENTS_REGISTER_NODE(map_tools::PointCloudToGrid)

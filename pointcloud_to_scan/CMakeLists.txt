@@ -3,12 +3,10 @@ project(pointcloud_to_scan)
 
 add_compile_options(-O3)
 
-# Default to C99
 if(NOT CMAKE_C_STANDARD)
   set(CMAKE_C_STANDARD 99)
 endif()
 
-# Default to C++17
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
 endif()
@@ -17,48 +15,42 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# find dependencies
 find_package(ament_cmake_auto REQUIRED)
 find_package(PCL REQUIRED)
-find_package(OpenMP)
-if (OPENMP_FOUND)
-    set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
-endif()
 ament_auto_find_build_dependencies()
 if(NOT TARGET spdlog::spdlog)
   find_package(spdlog REQUIRED)
 endif()
 
-# create component
 ament_auto_add_library(${PROJECT_NAME}_component SHARED
   src/main.cpp
 )
-target_include_directories(${PROJECT_NAME}_component PRIVATE include)
+target_include_directories(${PROJECT_NAME}_component PRIVATE
+  include
+  ${PCL_INCLUDE_DIRS}
+)
 
 rclcpp_components_register_node(${PROJECT_NAME}_component
   PLUGIN      "map_tools::PointCloudToScan"
   EXECUTABLE  ${PROJECT_NAME}
 )
 target_link_libraries(${PROJECT_NAME}_component
-  tbb
+  ${PCL_LIBRARIES}
   spdlog::spdlog
 )
-
-target_include_directories(${PROJECT_NAME}_component PRIVATE ${PCL_INCLUDE_DIRS})
-target_link_libraries(${PROJECT_NAME}_component ${PCL_LIBRARIES})
 target_compile_definitions(${PROJECT_NAME}_component PRIVATE ${PCL_DEFINITIONS})
 
-# install config
 install(
   DIRECTORY config
   DESTINATION share/${PROJECT_NAME}/
 )
 
-# build testing
 if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
-  ament_lint_auto_find_test_dependencies()
+  ament_auto_add_executable(test_pointcloud_to_scan test/test_pointcloud_to_scan.cpp)
+  target_include_directories(test_pointcloud_to_scan PRIVATE include ${PCL_INCLUDE_DIRS})
+  target_link_libraries(test_pointcloud_to_scan ${PCL_LIBRARIES} spdlog::spdlog)
+  target_compile_definitions(test_pointcloud_to_scan PRIVATE ${PCL_DEFINITIONS})
+  add_test(NAME test_pointcloud_to_scan COMMAND test_pointcloud_to_scan)
 endif()
 
 ament_auto_package()

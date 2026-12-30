@@ -3,7 +3,7 @@
 <package format="3">
   <name>cost_map</name>
   <version>0.0.0</version>
-  <description>Cost map generation node</description>
+  <description>Generate a distance-field cost map from an OccupancyGrid</description>
   <maintainer email="eieioeiji0501@gmail.com">f11</maintainer>
   <license>Apache License 2.0</license>
 
@@ -11,23 +11,13 @@
 
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
-  <depend>std_msgs</depend>
   <depend>nav_msgs</depend>
-  <depend>tf2_ros</depend>
-  <depend>tf2</depend>
-  <depend>tf2_geometry_msgs</depend>
 
-  <depend>tbb</depend>
   <depend>spdlog_vendor</depend>
-
-  <depend>cv_bridge</depend>
   <depend>libopencv-dev</depend>
 
   <depend>common_utils</depend>
   <depend>extension_node</depend>
-
-  <test_depend>ament_lint_auto</test_depend>
-  <test_depend>ament_lint_common</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
